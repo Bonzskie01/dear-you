@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import Link from 'next/link';
 import Letter from '@/components/Letter';
 import { THEMES, FONTS, SEALS, DEFAULTS } from '@/lib/themes';
@@ -9,7 +9,7 @@ async function shrink(file, max) {
   const r = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  try { c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); } finally { bmp.close(); }
   return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82));
 }
 
@@ -22,31 +22,44 @@ export default function Create() {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   const [up, setUp] = useState('');
+  const pending = useRef(false);
   async function addImage(e, kind) {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (!file || pending.current) return;
+    pending.current = true;
     setUp(kind); setErr('');
     try {
       const blob = await shrink(file, kind === 'bg' ? 1800 : 1200);
+      if (!blob || blob.size > 1500000) throw new Error('Photo is too large or could not be converted. Try a smaller JPG or PNG.');
       const fd = new FormData(); fd.append('file', blob, 'photo.jpg');
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error);
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j?.error || `Upload failed (${res.status}). Check the Vercel logs.`);
+      if (typeof j?.url !== 'string' || !j.url) throw new Error('Upload returned no photo URL.');
       setF((p) => kind === 'bg' ? { ...p, bg_image: j.url } : { ...p, photos: [...p.photos, j.url].slice(0, 3) });
     } catch (x) { setErr(x.message || 'Could not add that photo. Use a JPG or PNG.'); }
-    setUp('');
+    finally { setUp(''); pending.current = false; }
   }
 
   async function publish(e) {
     e.preventDefault();
-    setBusy(true); setErr('');
-    const res = await fetch('/api/letters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
-    const j = await res.json();
-    setBusy(false);
-    if (!res.ok) return setErr(j.error || 'Something went wrong.');
-    setLink(`${window.location.origin}/l/${j.slug}`);
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true); setErr(''); setLink('');
+    try {
+      const res = await fetch('/api/letters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
+      const j = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(j?.error || `Server error (${res.status}). Check server logs.`);
+      if (typeof j?.slug !== 'string' || !/^[a-z0-9_-]+$/i.test(j.slug)) throw new Error('Server returned an invalid letter link. Check server logs.');
+      setLink(`${window.location.origin}/l/${j.slug}`);
+    } catch (x) {
+      setErr(x.message || 'Unable to save the letter.');
+    } finally {
+      setBusy(false); pending.current = false;
+    }
   }
+
   async function copy() {
     await navigator.clipboard.writeText(link);
     setCopied(true); setTimeout(() => setCopied(false), 1800);
@@ -92,7 +105,7 @@ export default function Create() {
           <div className="photo-row">
             <span>Background photo</span>
             {f.bg_image && <img src={f.bg_image} alt="" className="thumb" />}
-            <label className="filebtn">{up === 'bg' ? 'Uploading…' : f.bg_image ? 'Change' : 'Add'}<input type="file" accept="image/*" onChange={(e) => addImage(e, 'bg')} hidden /></label>
+            <label className="filebtn">{up === 'bg' ? 'Uploading…' : f.bg_image ? 'Change' : 'Add'}<input type="file" disabled={busy || !!up} accept="image/*" onChange={(e) => addImage(e, 'bg')} hidden /></label>
             {f.bg_image && <button type="button" className="x" onClick={() => setF({ ...f, bg_image: '' })}>Remove</button>}
           </div>
           <div className="photo-row">
@@ -101,12 +114,12 @@ export default function Create() {
               <span key={u} className="thumbwrap"><img src={u} alt="" className="thumb" />
                 <button type="button" className="x" aria-label="Remove photo" onClick={() => setF({ ...f, photos: f.photos.filter((p) => p !== u) })}>×</button></span>
             ))}
-            {f.photos.length < 3 && <label className="filebtn">{up === 'in' ? 'Uploading…' : 'Add photo'}<input type="file" accept="image/*" onChange={(e) => addImage(e, 'in')} hidden /></label>}
+            {f.photos.length < 3 && <label className="filebtn">{up === 'in' ? 'Uploading…' : 'Add photo'}<input type="file" disabled={busy || !!up} accept="image/*" onChange={(e) => addImage(e, 'in')} hidden /></label>}
           </div>
         </fieldset>
 
         {err && <p className="err" role="alert">{err}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Create shareable link'}</button>
+        <button className="primary" disabled={busy || !!up}>{busy ? 'Saving…' : 'Create shareable link'}</button>
 
         {link && (
           <div className="done">
