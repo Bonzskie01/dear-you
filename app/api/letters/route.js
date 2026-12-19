@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { db } from '@/lib/supabase';
-import { THEMES, FONTS, SEALS, SURPRISES } from '@/lib/themes';
+import { THEMES, FONTS, SEALS, SURPRISES, REVEALS } from '@/lib/themes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,6 +25,10 @@ export async function POST(req) {
     slug: randomBytes(12).toString('hex'),
     to_name, from_name, body,
     title: clip(b.title, 100),
+    reading_effect: Object.hasOwn(REVEALS,b.reading_effect) ? b.reading_effect : 'type',
+    reading_speed: ['slow','normal','fast'].includes(b.reading_speed) ? b.reading_speed : 'normal',
+    reading_skip: b.reading_skip !== false, reading_sound: b.reading_sound === true,
+    reading_signature: b.reading_signature !== false, reading_gate: b.reading_gate !== false, reading_scroll: b.reading_scroll !== false,
     surprise: type === 'none' ? '' : clip(b.surprise, 1000),
     surprise_type: type, surprise_title: clip(b.surprise_title,100),
     surprise_question: type === 'lock' ? clip(b.surprise_question,150) : '',

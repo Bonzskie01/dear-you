@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Surprise from './Surprise';
+import ReadingReveal from './ReadingReveal';
 import { THEMES, FONTS } from '@/lib/themes';
 
 const BOKEH = Array.from({ length: 9 }, (_, i) => ({
@@ -10,7 +11,8 @@ const HEARTS = Array.from({ length: 14 }, (_, i) => ({
   left: (i * 37 + 8) % 96, delay: (i * 0.9) % 8, dur: 9 + (i % 5) * 2, size: 14 + (i % 4) * 6,
 }));
 
-export default function Letter({ data, preview = false }) {
+export default function Letter({ data, preview = false, animatePreview = false }) {
+  const [readDone, setReadDone] = useState(false);
   const [memories, setMemories] = useState([]);
   const [cycle, setCycle] = useState(0);
   const [hearted, setHearted] = useState(false);
@@ -57,10 +59,12 @@ export default function Letter({ data, preview = false }) {
   };
   const replay = () => {
     timers.current.forEach(clearTimeout); timers.current = []; busy.current = false;
-    setMemories([]); setCycle(v=>v+1); setStage('closed'); window.scrollTo({top:0, behavior:'auto'});
+    setReadDone(false); setMemories([]); setCycle(v=>v+1); setStage('closed'); window.scrollTo({top:0, behavior:'auto'});
   };
   const shown = preview || stage === 'open' || stage === 'finished';
 
+  const finishedReading = readDone || (preview && !animatePreview);
+  const memoriesAllowed = finishedReading || data.reading_gate === false;
   return (
     <main className={`stage letter-stage ${preview ? 'is-preview' : ''}`} style={vars}>
       {data.bg_image && <div className="bgphoto" style={{ backgroundImage: `url("${data.bg_image}")` }} aria-hidden="true" />}
@@ -97,12 +101,11 @@ export default function Letter({ data, preview = false }) {
 
       {shown && (
         <article className="paper" tabIndex={-1}>
-          {data.title && <h1>{data.title}</h1>}
-          <p className="greet">Dear {data.to_name || (preview ? "your recipient" : "")},</p>
-          <div className="body">{data.body || (preview ? "Your message will appear here…" : "")}</div>
-          {data.photos?.length > 0 && <section className="memory-section"><h2>Our little memories</h2><p>{data.photos.filter((u,i)=>memories.includes(i+':'+u)).length} of {data.photos.length} revealed</p><div className="memory-grid">{data.photos.map((u,i)=>{const id=i+':'+u; const open=memories.includes(id);return <div className="memory-card" key={id}>{open ? <a href={u} target="_blank" rel="noreferrer"><img src={u} alt={`Memory ${i+1}`} /></a> : <><span aria-hidden="true">💌</span><p>Memory {i+1}</p><button type="button" onClick={()=>setMemories(v=>[...v,id])}>Reveal photo</button></>}</div>})}</div></section>}
-          <p className="sign">{data.from_name || (preview ? "Your name" : "")}</p>
-          <section className="letter-ending" aria-label="After the letter">
+          <ReadingReveal key={cycle} data={data} active={preview || stage === 'finished'} instantPreview={preview && !animatePreview} preview={preview} onDone={setReadDone}/>
+          {(finishedReading || data.reading_signature === false) && <p className="sign reading-sign">{data.from_name || (preview ? "Your name" : "")}</p>}
+          {!memoriesAllowed && !!data.photos?.length && <p className="reading-lock">♥ Finish reading to unlock your memories.</p>}
+          {memoriesAllowed && data.photos?.length > 0 && <section className="memory-section"><h2>Our little memories</h2><p>{data.photos.filter((u,i)=>memories.includes(i+':'+u)).length} of {data.photos.length} revealed</p><div className="memory-grid">{data.photos.map((u,i)=>{const id=i+':'+u; const open=memories.includes(id);return <div className="memory-card" key={id}>{open ? <a href={u} target="_blank" rel="noreferrer"><img src={u} alt={`Memory ${i+1}`} /></a> : <><span aria-hidden="true">💌</span><p>Memory {i+1}</p><button type="button" onClick={()=>setMemories(v=>[...v,id])}>Reveal photo</button></>}</div>})}</div></section>}
+          {finishedReading && <section className="letter-ending" aria-label="After the letter">
             <span className="ending-heart" aria-hidden="true">♥</span>
             <h2>One more thing...</h2>
             <p>I hope this letter made you smile.</p>
@@ -116,7 +119,7 @@ export default function Letter({ data, preview = false }) {
               <button type="button" onClick={replay}>Read the letter again</button>
             </>}
             <small>Made with love, just for you.</small>
-          </section>
+          </section>}
           <span className="stamp" aria-hidden="true">{data.seal}</span>
         </article>
       )}
