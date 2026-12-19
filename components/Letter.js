@@ -10,6 +10,27 @@ const HEARTS = Array.from({ length: 14 }, (_, i) => ({
 }));
 
 export default function Letter({ data, preview = false }) {
+  const [revealed, setRevealed] = useState(false);
+  const [hearted, setHearted] = useState(false);
+  const [count, setCount] = useState(data.heart_count || 0);
+  const [reacting, setReacting] = useState(false);
+  const [reactionError, setReactionError] = useState('');
+  useEffect(() => {
+    if (!preview && data.slug) {
+      try { setHearted(localStorage.getItem(`letter-heart-${data.slug}`) === '1'); } catch {}
+    }
+  }, [preview, data.slug]);
+  async function sendHeart() {
+    if (hearted || reacting || !data.slug) return;
+    setReacting(true); setReactionError('');
+    try {
+      const res = await fetch('/api/reactions', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({slug:data.slug})});
+      const j = await res.json().catch(() => null);
+      if (!res.ok || !Number.isInteger(j?.count)) throw new Error('Could not send your heart. Try again.');
+      setCount(j.count); setHearted(true);
+      try { localStorage.setItem(`letter-heart-${data.slug}`, '1'); } catch {}
+    } catch(e) { setReactionError(e.message); } finally { setReacting(false); }
+  }
   const [stage, setStage] = useState('closed'); // closed -> opening -> open
   const t = THEMES[data.theme] || THEMES.rose;
   const vars = {
@@ -31,6 +52,10 @@ export default function Letter({ data, preview = false }) {
     setStage('unsealing');
     timers.current = [setTimeout(() => setStage('opening'), 250), setTimeout(() => setStage('rising'), 1100)];
     timers.current.push(setTimeout(() => setStage('open'), 2350), setTimeout(() => setStage('finished'), 3000));
+  };
+  const replay = () => {
+    timers.current.forEach(clearTimeout); timers.current = []; busy.current = false;
+    setRevealed(false); setStage('closed'); window.scrollTo({top:0, behavior:'auto'});
   };
   const shown = preview || stage === 'open' || stage === 'finished';
 
@@ -71,8 +96,8 @@ export default function Letter({ data, preview = false }) {
       {shown && (
         <article className="paper" tabIndex={-1}>
           {data.title && <h1>{data.title}</h1>}
-          <p className="greet">Dear {data.to_name},</p>
-          <div className="body">{data.body}</div>
+          <p className="greet">Dear {data.to_name || (preview ? "your recipient" : "")},</p>
+          <div className="body">{data.body || (preview ? "Your message will appear here…" : "")}</div>
           {data.photos?.length > 0 && (
             <div className="photos">
               {data.photos.map((u, i) => (
@@ -80,7 +105,21 @@ export default function Letter({ data, preview = false }) {
               ))}
             </div>
           )}
-          <p className="sign">{data.from_name}</p>
+          <p className="sign">{data.from_name || (preview ? "Your name" : "")}</p>
+          <section className="letter-ending" aria-label="After the letter">
+            <span className="ending-heart" aria-hidden="true">♥</span>
+            <h2>One more thing...</h2>
+            <p>I hope this letter made you smile.</p>
+            {data.surprise && <><button type="button" onClick={() => setRevealed(v => !v)} aria-expanded={revealed}>{revealed ? 'Hide surprise' : 'Reveal a little surprise'}</button>{revealed && <div className="surprise-message">{data.surprise}</div>}</>}
+            {!preview && <>
+              <button type="button" className="ending-primary" disabled={hearted || reacting} onClick={sendHeart}>{hearted ? '♥ Heart sent!' : reacting ? 'Sending…' : '♥ Send a heart back'}</button>
+              <p aria-live="polite">{count} {count === 1 ? 'heart' : 'hearts'} received</p>
+              {reactionError && <p role="alert">{reactionError}</p>}
+              <a href={`/create?${new URLSearchParams({replyTo:data.from_name,replyFrom:data.to_name})}`}>Write a reply</a>
+              <button type="button" onClick={replay}>Read the letter again</button>
+            </>}
+            <small>Made with love, just for you.</small>
+          </section>
           <span className="stamp" aria-hidden="true">{data.seal}</span>
         </article>
       )}

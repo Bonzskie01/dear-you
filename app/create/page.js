@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Letter from '@/components/Letter';
 import { THEMES, FONTS, SEALS, DEFAULTS } from '@/lib/themes';
@@ -15,6 +15,10 @@ async function shrink(file, max) {
 
 export default function Create() {
   const [f, setF] = useState(DEFAULTS);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.has('replyTo')) setF(p => ({ ...p, to_name: (q.get('replyTo') || '').slice(0,60), from_name: (q.get('replyFrom') || '').slice(0,60) }));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [link, setLink] = useState('');
@@ -70,10 +74,12 @@ export default function Create() {
       <form className="panel" onSubmit={publish}>
         <Link href="/" className="back">← Welcome</Link>
         <h2>Write your letter</h2>
-        <label>To<input value={f.to_name} onChange={set('to_name')} maxLength={60} required /></label>
-        <label>From<input value={f.from_name} onChange={set('from_name')} maxLength={60} required /></label>
-        <label>Title<input value={f.title} onChange={set('title')} maxLength={100} /></label>
-        <label>Message<textarea rows={9} value={f.body} onChange={set('body')} maxLength={5000} required /></label>
+        <label>To<input placeholder="e.g. My love" value={f.to_name} onChange={set('to_name')} maxLength={60} required /></label>
+        <label>From<input placeholder="e.g. Your name" value={f.from_name} onChange={set('from_name')} maxLength={60} required /></label>
+        <label>Title<input placeholder="e.g. Open when you miss me" value={f.title} onChange={set('title')} maxLength={100} /></label>
+        <label>Message<textarea rows={9} placeholder="Write what your heart wants to say..." value={f.body} onChange={set('body')} maxLength={5000} required /></label>
+
+        <label>Secret surprise (optional)<textarea rows={3} value={f.surprise} onChange={set('surprise')} maxLength={1000} placeholder="One more thing I want you to know..." /></label>
 
         <fieldset>
           <legend>Look</legend>

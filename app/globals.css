@@ -164,3 +164,7 @@ background:radial-gradient(ellipse 60% 50% at 50% 45%,#fbe8e4,transparent 70%),l
 @keyframes loadingSeal{0%,70%{opacity:0;scale:.6}90%{opacity:1;scale:1.1}100%{opacity:1;scale:1}}
 @media(max-width:480px){.env-scene{width:min(86vw,440px);padding-top:100px}.env-card{gap:7px}.w-demo{min-width:0}}
 @media(prefers-reduced-motion:reduce){.lm-card,.lm-flap,.lm-seal{transform:none;opacity:1}.lm-bar i{transform:none}}
+
+/* After-letter experience */
+.letter-ending{border-top:1px dashed color-mix(in srgb,var(--accent) 40%,transparent);margin-top:2rem;padding-top:1.5rem;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;font:1.15rem var(--f-serif),Georgia,serif}
+.letter-ending h2,.letter-ending p{margin:0}.ending-heart{color:var(--accent);font-size:2rem}.letter-ending button,.letter-ending a{font:inherit;cursor:pointer;border:1px solid var(--accent);border-radius:999px;padding:10px 20px;background:var(--paper);color:var(--ink);text-decoration:none;max-width:100%}.letter-ending .ending-primary{background:var(--accent);color:white}.letter-ending button:disabled{opacity:.65;cursor:default}.surprise-message{white-space:pre-wrap;overflow-wrap:anywhere;width:100%;padding:16px;background:color-mix(in srgb,var(--accent) 8%,var(--paper));border-radius:8px;font-family:var(--font),cursive}.letter-ending small{opacity:.7}
