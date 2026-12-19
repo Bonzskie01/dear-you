@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { THEMES } from '@/lib/themes';
 
 const STEPS = [
@@ -14,11 +14,20 @@ export default function Welcome() {
   const t = THEMES.rose;
   const vars = { '--bg': t.bg, '--paper': t.paper, '--ink': t.ink, '--env': t.env, '--accent': t.accent };
   const [stage, setStage] = useState('closed');
+  const timers = useRef([]);
+  const busy = useRef(false);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const play = () => {
-    if (stage !== 'closed') return;
-    setStage('flap');
-    setTimeout(() => setStage('rising'), 800);
-    setTimeout(() => setStage('closed'), 5200);
+    if (busy.current) return;
+    busy.current = true;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setStage('rising');
+      timers.current.push(setTimeout(() => { setStage('closed'); busy.current = false; }, 1500));
+      return;
+    }
+    setStage('unsealing');
+    timers.current = [setTimeout(() => setStage('opening'), 250), setTimeout(() => setStage('rising'), 1100)];
+    timers.current.push(setTimeout(() => setStage('resetting'), 4000), setTimeout(() => { setStage('closed'); busy.current = false; }, 4900));
   };
 
   return (
@@ -44,7 +53,7 @@ export default function Welcome() {
           <div className="w-demo">
             <div className={`env-layer demo ${stage}`}>
               <div className="env-scene">
-                <div className="envelope" role="button" tabIndex={0} aria-label="Preview the envelope opening" onClick={play}
+                <div className="envelope" role="button" tabIndex={0} aria-label="Preview the envelope opening" aria-disabled={stage !== 'closed'} onClick={play}
                   onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), play())}>
                   <div className="env-back" />
                   <div className="env-card"><b>Open when you miss me</b><i /><i /><i /></div>

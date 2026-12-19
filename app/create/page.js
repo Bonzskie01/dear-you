@@ -31,8 +31,8 @@ export default function Create() {
       const blob = await shrink(file, kind === 'bg' ? 1800 : 1200);
       const fd = new FormData(); fd.append('file', blob, 'photo.jpg');
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || `Upload failed (${res.status}). Check the Vercel logs.`);
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error);
       setF((p) => kind === 'bg' ? { ...p, bg_image: j.url } : { ...p, photos: [...p.photos, j.url].slice(0, 3) });
     } catch (x) { setErr(x.message || 'Could not add that photo. Use a JPG or PNG.'); }
     setUp('');
@@ -42,9 +42,9 @@ export default function Create() {
     e.preventDefault();
     setBusy(true); setErr('');
     const res = await fetch('/api/letters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
-    const j = await res.json().catch(() => ({}));
+    const j = await res.json();
     setBusy(false);
-    if (!res.ok) return setErr(j.error || `Server error (${res.status}). Check the Vercel logs and your Supabase environment variables.`);
+    if (!res.ok) return setErr(j.error || 'Something went wrong.');
     setLink(`${window.location.origin}/l/${j.slug}`);
   }
   async function copy() {

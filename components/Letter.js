@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { THEMES, FONTS } from '@/lib/themes';
 
 const BOKEH = Array.from({ length: 9 }, (_, i) => ({
@@ -17,15 +17,25 @@ export default function Letter({ data, preview = false }) {
     '--accent': data.accent || t.accent,
     '--font': (FONTS[data.font] || FONTS.hand).css,
   };
+  const timers = useRef([]);
+  const busy = useRef(false);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const openIt = () => {
-    setStage('flap');
-    setTimeout(() => setStage('rising'), 800);
-    setTimeout(() => setStage('open'), 1900);
+    if (busy.current) return;
+    busy.current = true;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setStage('finished');
+      
+      return;
+    }
+    setStage('unsealing');
+    timers.current = [setTimeout(() => setStage('opening'), 250), setTimeout(() => setStage('rising'), 1100)];
+    timers.current.push(setTimeout(() => setStage('open'), 2350), setTimeout(() => setStage('finished'), 3000));
   };
-  const shown = preview || stage === 'open';
+  const shown = preview || stage === 'open' || stage === 'finished';
 
   return (
-    <main className={`stage ${preview ? 'is-preview' : ''}`} style={vars}>
+    <main className={`stage letter-stage ${preview ? 'is-preview' : ''}`} style={vars}>
       {data.bg_image && <div className="bgphoto" style={{ backgroundImage: `url("${data.bg_image}")` }} aria-hidden="true" />}
       <div className="bokeh" aria-hidden="true">
         {BOKEH.map((b, i) => (
@@ -40,7 +50,7 @@ export default function Letter({ data, preview = false }) {
         </div>
       )}
 
-      {!preview && (
+      {!preview && stage !== 'finished' && (
         <div className={`env-layer ${stage}`} aria-hidden={stage === 'open'}>
           <div className="env-scene">
             <div className="envelope">
@@ -59,7 +69,7 @@ export default function Letter({ data, preview = false }) {
       )}
 
       {shown && (
-        <article className="paper">
+        <article className="paper" tabIndex={-1}>
           {data.title && <h1>{data.title}</h1>}
           <p className="greet">Dear {data.to_name},</p>
           <div className="body">{data.body}</div>
