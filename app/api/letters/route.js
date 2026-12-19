@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { db } from '@/lib/supabase';
-import { THEMES, FONTS, SEALS } from '@/lib/themes';
+import { THEMES, FONTS, SEALS, SURPRISES } from '@/lib/themes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,11 +19,17 @@ export async function POST(req) {
   if (!body || !to_name || !from_name)
     return NextResponse.json({ error: 'Add who it is to, who it is from, and the message.' }, { status: 400 });
 
+  const type = Object.hasOwn(SURPRISES,b.surprise_type) ? b.surprise_type : 'gift';
+  if (type === 'lock' && clip(b.surprise,1000) && (!clip(b.surprise_question,150) || !clip(b.surprise_answer,100))) return NextResponse.json({error:'Add a question and answer.'},{status:400});
   const row = {
     slug: randomBytes(12).toString('hex'),
     to_name, from_name, body,
     title: clip(b.title, 100),
-    surprise: clip(b.surprise, 1000),
+    surprise: type === 'none' ? '' : clip(b.surprise, 1000),
+    surprise_type: type, surprise_title: clip(b.surprise_title,100),
+    surprise_question: type === 'lock' ? clip(b.surprise_question,150) : '',
+    surprise_answer: type === 'lock' ? clip(b.surprise_answer,100) : '',
+    surprise_gate: !!b.surprise_gate, surprise_confetti: b.surprise_confetti !== false, surprise_hearts: b.surprise_hearts !== false,
     theme: Object.hasOwn(THEMES,b.theme) ? b.theme : 'rose',
     font: Object.hasOwn(FONTS,b.font) ? b.font : 'hand',
     accent: /^#[0-9a-f]{6}$/i.test(b.accent) ? b.accent : null,

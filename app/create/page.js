@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Letter from '@/components/Letter';
-import { THEMES, FONTS, SEALS, DEFAULTS } from '@/lib/themes';
+import { THEMES, FONTS, SEALS, DEFAULTS, SURPRISES } from '@/lib/themes';
 
 async function shrink(file, max) {
   const bmp = await createImageBitmap(file);
@@ -79,7 +79,17 @@ export default function Create() {
         <label>Title<input placeholder="e.g. Open when you miss me" value={f.title} onChange={set('title')} maxLength={100} /></label>
         <label>Message<textarea rows={9} placeholder="Write what your heart wants to say..." value={f.body} onChange={set('body')} maxLength={5000} required /></label>
 
-        <label>Secret surprise (optional)<textarea rows={3} value={f.surprise} onChange={set('surprise')} maxLength={1000} placeholder="One more thing I want you to know..." /></label>
+        <fieldset><legend>Customize your surprise</legend>
+          <label>Surprise type<select value={f.surprise_type} onChange={set('surprise_type')}>{Object.entries(SURPRISES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+          {f.surprise_type !== 'none' && <>
+            <label>Surprise title<input value={f.surprise_title} onChange={set('surprise_title')} maxLength={100} placeholder="A little something for you" /></label>
+            <label>{f.surprise_type === 'jar' ? 'Love notes (one per line)' : 'Secret message'}<textarea rows={4} value={f.surprise} onChange={set('surprise')} maxLength={1000} placeholder="Write your surprise here..." /></label>
+            {f.surprise_type === 'lock' && <><label>Secret question<input value={f.surprise_question} onChange={set('surprise_question')} maxLength={150} required={!!f.surprise.trim()} placeholder="When did we first meet?" /></label><label>Correct answer<input value={f.surprise_answer} onChange={set('surprise_answer')} maxLength={100} required={!!f.surprise.trim()} placeholder="Your shared answer" /></label></>}
+            <label className="check"><input type="checkbox" checked={f.surprise_gate} onChange={set('surprise_gate')} /> Unlock after all photos</label>
+            <label className="check"><input type="checkbox" checked={f.surprise_confetti} onChange={set('surprise_confetti')} /> Confetti</label>
+            <label className="check"><input type="checkbox" checked={f.surprise_hearts} onChange={set('surprise_hearts')} /> Floating hearts</label>
+          </>}
+        </fieldset>
 
         <fieldset>
           <legend>Look</legend>

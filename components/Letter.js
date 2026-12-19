@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Surprise from './Surprise';
 import { THEMES, FONTS } from '@/lib/themes';
 
 const BOKEH = Array.from({ length: 9 }, (_, i) => ({
@@ -10,7 +11,8 @@ const HEARTS = Array.from({ length: 14 }, (_, i) => ({
 }));
 
 export default function Letter({ data, preview = false }) {
-  const [revealed, setRevealed] = useState(false);
+  const [memories, setMemories] = useState([]);
+  const [cycle, setCycle] = useState(0);
   const [hearted, setHearted] = useState(false);
   const [count, setCount] = useState(data.heart_count || 0);
   const [reacting, setReacting] = useState(false);
@@ -55,7 +57,7 @@ export default function Letter({ data, preview = false }) {
   };
   const replay = () => {
     timers.current.forEach(clearTimeout); timers.current = []; busy.current = false;
-    setRevealed(false); setStage('closed'); window.scrollTo({top:0, behavior:'auto'});
+    setMemories([]); setCycle(v=>v+1); setStage('closed'); window.scrollTo({top:0, behavior:'auto'});
   };
   const shown = preview || stage === 'open' || stage === 'finished';
 
@@ -98,19 +100,14 @@ export default function Letter({ data, preview = false }) {
           {data.title && <h1>{data.title}</h1>}
           <p className="greet">Dear {data.to_name || (preview ? "your recipient" : "")},</p>
           <div className="body">{data.body || (preview ? "Your message will appear here…" : "")}</div>
-          {data.photos?.length > 0 && (
-            <div className="photos">
-              {data.photos.map((u, i) => (
-                <figure key={u} style={{ '--r': `${[-3, 2.5, -1.5][i % 3]}deg` }}><img src={u} alt="" loading="lazy" /></figure>
-              ))}
-            </div>
-          )}
+          {data.photos?.length > 0 && <section className="memory-section"><h2>Our little memories</h2><p>{data.photos.filter((u,i)=>memories.includes(i+':'+u)).length} of {data.photos.length} revealed</p><div className="memory-grid">{data.photos.map((u,i)=>{const id=i+':'+u; const open=memories.includes(id);return <div className="memory-card" key={id}>{open ? <a href={u} target="_blank" rel="noreferrer"><img src={u} alt={`Memory ${i+1}`} /></a> : <><span aria-hidden="true">💌</span><p>Memory {i+1}</p><button type="button" onClick={()=>setMemories(v=>[...v,id])}>Reveal photo</button></>}</div>})}</div></section>}
           <p className="sign">{data.from_name || (preview ? "Your name" : "")}</p>
           <section className="letter-ending" aria-label="After the letter">
             <span className="ending-heart" aria-hidden="true">♥</span>
             <h2>One more thing...</h2>
             <p>I hope this letter made you smile.</p>
-            {data.surprise && <><button type="button" onClick={() => setRevealed(v => !v)} aria-expanded={revealed}>{revealed ? 'Hide surprise' : 'Reveal a little surprise'}</button>{revealed && <div className="surprise-message">{data.surprise}</div>}</>}
+            {data.surprise && data.surprise_type !== 'none' && <Surprise key={`${cycle}:${data.surprise_type}:${data.surprise}:${data.surprise_answer}`} data={data} locked={!!data.surprise_gate && !data.photos?.every((u,i)=>memories.includes(i+':'+u)) && !!data.photos?.length} />}
+
             {!preview && <>
               <button type="button" className="ending-primary" disabled={hearted || reacting} onClick={sendHeart}>{hearted ? '♥ Heart sent!' : reacting ? 'Sending…' : '♥ Send a heart back'}</button>
               <p aria-live="polite">{count} {count === 1 ? 'heart' : 'hearts'} received</p>
