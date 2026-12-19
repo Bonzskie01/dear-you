@@ -6,6 +6,8 @@ Built with **Next.js 14** and **Supabase** (Postgres + Storage), and ready to de
 
 ## Features
 
+- Welcome page that explains the site, with a clickable envelope demo
+- Loading screen (once per visit) and loading state between pages
 - Letter builder with a live preview
 - Four color themes plus a custom accent color
 - Three lettering styles: handwritten, classic serif, typewriter
@@ -66,7 +68,7 @@ On Windows PowerShell, use `copy .env.example .env.local`.
 npm run dev
 ```
 
-Open http://localhost:3000, write a letter, click **Create shareable link**, then open the link to see the envelope animation. The builder preview shows the finished letter, so the envelope only appears on the shared link.
+Open http://localhost:3000, click **Write a letter**, click **Create shareable link**, then open the link to see the envelope animation. The builder preview shows the finished letter, so the envelope only appears on the shared link.
 
 ## Deploy to Vercel
 
@@ -81,12 +83,15 @@ If you add the variables after the first deploy, redeploy so they take effect.
 
 ```
 app/
-  page.js                  Letter builder with live preview
+  page.js                  Welcome page
+  create/page.js           Letter builder with live preview
   l/[slug]/page.js         Public letter page
   api/letters/route.js     Saves a letter
   api/upload/route.js      Uploads a photo to Supabase Storage
   layout.js, globals.css   Fonts and all styling
 components/Letter.js       Envelope animation and letter display
+components/Welcome.js      Welcome page
+components/Splash.js       Loading screen (LoadingMark.js is its artwork)
 lib/supabase.js            Server-side Supabase client
 lib/themes.js              Themes, fonts, seals, and defaults
 supabase/                  SQL for the table and storage bucket

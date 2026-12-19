@@ -28,7 +28,12 @@ export async function POST(req) {
     bg_image: okUrl(b.bg_image) ? b.bg_image : null,
     photos: Array.isArray(b.photos) ? b.photos.filter(okUrl).slice(0, 3) : [],
   };
-  const { error } = await db().from('letters').insert(row);
-  if (error) return NextResponse.json({ error: 'Could not save the letter. Try again.' }, { status: 500 });
+  let error;
+  try { ({ error } = await db().from('letters').insert(row)); }
+  catch (e) { error = e; }
+  if (error) {
+    console.error('Save letter failed:', error.message || error);
+    return NextResponse.json({ error: `Could not save the letter. (${error.message || 'unknown error'})` }, { status: 500 });
+  }
   return NextResponse.json({ slug: row.slug });
 }
